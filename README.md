@@ -1,14 +1,33 @@
 # Bhutanese Calendar
 
-Bhutanese calendar is different from the usual Gregorian calendar. In Bhutan, we use calendar not only to schedule events based on convenience but also based on luck and beliefs.
+Bhutanese calendar is different from the usual Gregorian calendar. In Bhutan we use a lunisolar method to calculate the dates, months, and years.
 
 The basic foundation of Bhutanese calendar includes:
 - #### a 60-year-cycle naming system (Element-Gender-Animal)
+    - For example: 2026 is named Wood-Male-Horse year.
 - #### a lunisolar moon-phase system to calculate months and days
 
-Let us learn how to use git, docker, kubernetes and GitHub actions.
+## Part A : Calculating the name of years
 
-![Overview](Diagram.png)
+### Step 1 : Formalizing The System
+
+Our naming system includes 12 animals, 5 elements, and 2 genders. 
+1. The elements change once in every two years.
+2. The gender alternates every year (e.g. if this year is male, next year will be female).
+3. The animals change every year sequentially. 
+
+### Step 2 : Understanding the math
+
+The above causes the naming system to repeat every 60 years. Here is how:
+
+1. The 
+
+
+
+
+
+
+![Overview](animal.jpg)
 
 ## Level 0 - Git
 1. Create a repository: in the project folder run `git init`, then `git branch -M main`.
