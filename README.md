@@ -47,3 +47,9 @@ The naming system repeats every 60 years because:
 1. The `animal.c` program takes in a `year`, `month`, and `day` as command-line arguments (or just `year`).
    - I have included a lookup table with the New Year dates (Losar dates) for years ranging from `2020` to `2030` (with a February 15 approximation for years outside that range).
 2. Then it determines which Bhutanese year the Gregorian date falls into and outputs the name of the year (`Element-Gender-Animal`).
+
+### Step 4: Building tests to ensure possible miscalculations are avoided
+
+1. The 
+
+![test_pass](test_pass.png)
