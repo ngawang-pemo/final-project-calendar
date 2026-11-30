@@ -42,9 +42,19 @@ The naming system repeats every 60 years because:
 2. Meanwhile, the **12 animals** repeat every 12 years.
 3. For the exact same **Element-Gender pair** (10-year pattern) and **Animal** (12-year pattern) to match again, **60 years** must pass (which is the smallest number divisible by both 10 and 12).
 
+In the code, I use 1984 (Wood Male Mouse Year) as reference.
+
+Let's see how this code works for 2026:
+1. Calculate the difference : `2026 - 1984 = 42`
+2. Determine the element : `(42 / 2)/5 = 1` = Fire
+3. Determine the gender : `42 % 2 = 0` = Male
+4. Determine the animal : `42 % 12 = 6` = Horse
+
+2026 is Fire Male Horse Year.
+
 ### Step 3: Overview of the C Code
 
-1. The `animal.c` program takes in a `year`, `month`, and `day` as command-line arguments (or just `year`).
+1. The `animal_year.c` program takes in a `year`, `month`, and `day` as command-line arguments (or just `year`).
    - I have included a lookup table with the New Year dates (Losar dates) for years ranging from `2020` to `2030` (with a February 15 approximation for years outside that range).
 2. Then it determines which Bhutanese year the Gregorian date falls into and outputs the name of the year (`Element-Gender-Animal`).
 
@@ -53,3 +63,14 @@ The naming system repeats every 60 years because:
 1. The 
 
 ![test_pass](test_pass.png)
+
+
+### Part C : Docker
+
+A container packs an application with everything that it needs to run so that it works the same on every machine. 
+
+1. We need dockerfile to write instructions that tell docker how to build the image.
+2. We need docker image to capture everything that the container needs to run. 
+3. The container is the running instance of that image. 
+
+
