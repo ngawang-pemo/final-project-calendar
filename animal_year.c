@@ -32,6 +32,20 @@ int is_leap_year(int year) {
     return (year % 4 == 0 && year % 100 != 0) || (year % 400 == 0);
 }
 
+// Returns 1 if the text is only digits (1 to 9 of them), 0 otherwise
+// so abc, 20x6, -5 and "" are rejected
+int is_number(const char *text) {
+    if (text[0] == '\0' || strlen(text) > 9) {
+        return 0;                       // empty or too long
+    }
+    for (int i = 0; text[i] != '\0'; i++) {
+        if (text[i] < '0' || text[i] > '9') {
+            return 0;                   // found something that is not a digit
+        }
+    }
+    return 1;
+}
+
 // This ensures that the user enters the correct date
 int is_valid_date(int year, int month, int day) {
     if (month < 1 || month > 12 || day < 1) {
@@ -93,7 +107,7 @@ void print_year_name(int current_year) {
     printf("%s\n", result);
 }
 
-// Runs 8 unit tests
+// Runs 9 unit tests
 void run_tests() {
     char result[64];
 
@@ -121,7 +135,7 @@ void run_tests() {
     get_year_name(get_bhutanese_year(2035, 1, 10), result, sizeof(result));
     assert(strcmp(result, "Wood Male Tiger Year") == 0);
 
-    // 7: Leap year check (Feb 29 exists in 2024, does not exist in 2026)
+    // 7: Leap year check (Feb 29 exists in 2024 but does not exist in 2026)
     assert(is_valid_date(2024, 2, 29) == 1);
     assert(is_valid_date(2026, 2, 29) == 0);
 
@@ -129,7 +143,13 @@ void run_tests() {
     assert(is_valid_date(2026, 2, 30) == 0);
     assert(is_valid_date(2026, 4, 31) == 0);
 
-    printf("All 8 C unit tests passed!\n");
+    // 9: is_number accepts digits only
+    assert(is_number("2026") == 1);
+    assert(is_number("abc") == 0);
+    assert(is_number("20x6") == 0);
+    assert(is_number("") == 0);
+
+    printf("All 9 C unit tests passed!\n");
 }
 
 int main(int argc, char *argv[]) {
@@ -139,15 +159,25 @@ int main(int argc, char *argv[]) {
         return 0;
     }
 
+    // ensures that the correct number of arguments are entered
     if (argc != 2 && argc != 4) {
         fprintf(stderr, "Usage: %s <year> [<month> <day>] | --test\n", argv[0]);
         return 1;
     }
 
+    if (!is_number(argv[1]) || atoi(argv[1]) < 1) {
+        fprintf(stderr, "Error: Year must be a positive whole number.\n");
+        return 1;
+    }
     int year = atoi(argv[1]);
     int current_year = year;
 
     if (argc == 4) {
+        if (!is_number(argv[2]) || !is_number(argv[3])) {
+            fprintf(stderr, "Error: Month and day must be whole numbers.\n");
+            return 1;
+        }
+
         int month = atoi(argv[2]);
         int day = atoi(argv[3]);
 
