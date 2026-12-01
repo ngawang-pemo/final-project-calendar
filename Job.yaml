@@ -1,0 +1,95 @@
+# Two Jobs in one file (the "---" line separates them):
+#   1. animal-job with ONE pod
+#   2. animal-job-multi with THREE pods running at the same time
+# Both are SUPPOSED to pass: they use valid inputs.
+
+# Which Kubernetes API group and version defines a Job
+apiVersion: batch/v1
+# The type of object: a Job runs a task to completion, then stops
+kind: Job
+metadata:
+  # The name you use in commands, e.g. kubectl logs job/animal-job
+  name: animal-job
+  # Labels are tags for finding and grouping objects (kubectl get jobs -l app=animal-year)
+  labels:
+    app: animal-year
+spec:
+  # How many times to retry after a failure. 0 = no retries,
+  # so a failing Job shows "Failed" right away
+  backoffLimit: 0
+  # The blueprint for the Pod this Job creates
+  template:
+    metadata:
+      labels:
+        app: animal-year
+    spec:
+      # Never restart the container. When it exits, the Pod is done
+      # (Jobs only allow Never or OnFailure, not Always)
+      restartPolicy: Never
+      # Pod-level security rules
+      securityContext:
+        # Refuse to start if the container would run as root
+        runAsNonRoot: true
+        # Run as user ID 65534 ("nobody"), matching USER in the Dockerfile
+        runAsUser: 65534
+      containers:
+      # The container's name inside the Pod
+      - name: animal-year-application
+        # The image to run (loaded into minikube with: minikube image load animal_year:1.0)
+        image: animal_year:1.0
+        # Use the local image if it exists, only pull from a registry if it doesn't
+        imagePullPolicy: IfNotPresent
+        # Arguments passed to /animal_year (the ENTRYPOINT): year, month, day
+        # 18 Feb 2026 is the day of Losar, so the new year has begun
+        # Expected output: Fire Male Horse Year
+        args: ["2026", "2", "18"]
+        # CPU and memory settings
+        resources:
+          # Hard ceiling: the container cannot go above this
+          limits:
+            # Kill if it uses more than 64 MiB of memory
+            memory: "64Mi"
+            # Slow down above 250 millicores (0.25 of a CPU core)
+            cpu: "250m"
+          # Minimum the scheduler reserves when choosing where to run the Pod
+          requests:
+            memory: "16Mi"
+            # 50 millicores = 0.05 of a CPU core
+            cpu: "50m"
+---
+# Second Job: shows MULTIPLE pods
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: animal-job-multi
+  labels:
+    app: animal-year
+spec:
+  # The Job is finished once 3 pods have completed successfully
+  completions: 3
+  # Up to three pods may run at the same time
+  parallelism: 3
+  backoffLimit: 0
+  template:
+    metadata:
+      labels:
+        app: animal-year
+    spec:
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+      containers:
+      - name: animal-year-application
+        image: animal_year:1.0
+        imagePullPolicy: IfNotPresent
+        # 17 Feb 2026 is ONE day before Losar, so we are still in the old year
+        # Expected output in every pod: Wood Female Snake Year
+        args: ["2026", "2", "17"]
+        resources:
+          limits:
+            memory: "64Mi"
+            cpu: "250m"
+          requests:
+            memory: "16Mi"
+            cpu: "50m"
