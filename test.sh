@@ -1,8 +1,8 @@
 #!/bin/sh
-# Usage: ./test.sh      (default image: animal:1.0)
+# Usage: ./test.sh [image]   (default image: animal_year:1.0)
 # Runs the container with several inputs and checks the output / exit code.
 
-IMAGE="${1:-animal:1.0}"
+IMAGE="${1:-animal_year:1.0}"
 FAILED=0
 
 # check "<args>" "<expected output>"
@@ -27,7 +27,7 @@ check_fails() {
 }
 
 # Run internal C unit tests inside the container
-check "--test"       "All 8 C unit tests passed!"
+check "--test"       "All 9 C unit tests passed!"
 
 # Valid CLI test cases (distinct from the C unit tests)
 check "2026"         "Fire Male Horse Year"
@@ -41,6 +41,9 @@ check_fails ""
 check_fails "2026 2 30"
 check_fails "2026 13 1"
 check_fails "2026 2 18 99 100"
+check_fails "abc"
+check_fails "-5"
+check_fails "2026x 2 3"
 
 if [ "$FAILED" -eq 0 ]; then
   echo "All tests passed"
