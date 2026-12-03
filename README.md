@@ -8,7 +8,14 @@ The basic foundations of the Bhutanese calendar that I am using for this project
 
 - **A 60-year-cycle naming system (`Element-Gender-Animal`)**
   - For example: 2026 (after Losar) is named Fire-Male-Horse year.
-- **A lunisolar moon-phase system** to calculate months and days.
+- **A lunisolar moon-phase system** to understand how new year works.
+
+**Fun fact** - The animal also represents Bhutanese zodiac. I was born in 2008 so my 
+zodiac sign is rat. (2008 - Earth Male Mouse Year)
+
+![my_zodiac](my_zodiac.png)
+
+---
 
 ## Part A: GitHub
 
@@ -20,6 +27,7 @@ The basic foundations of the Bhutanese calendar that I am using for this project
 6. Stage my `README.md` file using `git add README.md`.
 7. Commit my staged file using `git commit -m "first commit"`.
 8. Push commits to my main branch using `git push -u origin main`.
+---
 
 ## Part B: Building the C File
 
@@ -57,15 +65,9 @@ Let's see how this code works for 2026:
 1. The `animal_year.c` program takes in a `year`, `month`, and `day` as command-line arguments (or just `year`).
    - I have included a lookup table with the New Year dates (Losar dates) for years ranging from `2020` to `2030` (with a February 15 approximation for years outside that range).
 2. Then it determines which Bhutanese year the Gregorian date falls into and outputs the name of the year (`Element-Gender-Animal`).
+---
 
-### Step 4: Building tests to ensure possible miscalculations are avoided
-
-1. The 
-
-![test_pass](test_pass.png)
-
-
-### Part C : Docker
+## Part C : Docker
 
 A container packs an application with everything that it needs to run so that it works the same on every machine. 
 
@@ -73,4 +75,25 @@ A container packs an application with everything that it needs to run so that it
 2. We need docker image to capture everything that the container needs to run. 
 3. The container is the running instance of that image. 
 
+The dockerfile uses a multi-stage build:
 
+1. Build stage (`FROM gcc:14.2`) : copies `animal_year.c` and compiles it meaning the binary includes all libraries that the container needs to run.
+
+2. Final stage (`FROM scratch`): `scratch` is an empty image. Only the compiled binary is copied in, so the final image is tiny and has no shell or tools an attacker could use.
+
+3. `USER 65534:65534` runs the program as the unprivileged user "nobody" instead of root (least privilege).
+
+4. `ENTRYPOINT ["/animal_year"]`  - 
+---
+
+## Part D : Kubernetes
+
+Kubernetes is a container orchestration tool. It can manage multiple containers.
+
+It can manage containers in three different ways: 
+
+Jobs - runs once and finishes
+
+CronJobs - runs in a scheduled manner
+
+Deployment - runs forever
