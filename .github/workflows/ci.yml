@@ -96,7 +96,7 @@ jobs:
             test-results.txt
             animal-year-image.tar
 
-  # Job 4: test Kubernetes (good Job, multi-pod Job, failing Job, CronJob)
+  # Job 4: test Kubernetes (Job, multi-pod Job, CronJob)
   kubernetes-test:
     # Needs the image file made by the previous job
     needs: build-and-test
@@ -120,7 +120,7 @@ jobs:
           # Copy it into Minikube so Kubernetes can use it
           minikube image load animal_year:1.0
 
-      - name: Run the Job (one pod, must succeed)
+      - name: Run the Job (one pod - must succeed)
         run: |
           # Create both Jobs from Job.yaml (the single-pod one and the three-pod one)
           kubectl apply -f Job.yaml
