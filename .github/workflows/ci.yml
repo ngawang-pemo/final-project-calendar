@@ -1,0 +1,204 @@
+# The name shown in the Actions tab
+name: CI
+
+# When the pipeline runs
+on:
+  # Run on every push to main or to the broken branch
+  push:
+    branches: [main, broken]
+  # Also run on every pull request (any target branch)
+  pull_request:
+  # This adds a "Run workflow" button in the Actions tab so we can start it by hand
+  workflow_dispatch:
+
+jobs:
+  # Job 1: check the Dockerfile for bad practices
+  lint:
+    # Each job gets a fresh Ubuntu virtual machine from GitHub
+    runs-on: ubuntu-latest
+    steps:
+      # Download your repository code onto the VM
+      - uses: actions/checkout@v4
+      # Hadolint is a linter for Dockerfiles.
+      # A linter is a tool that reads your code (or config files) and points out mistakes,
+      # risky patterns, and style problems without running it. It is a spell-checker for code.
+      - uses: hadolint/hadolint-action@v3.1.0
+        with:
+          # Which file to check
+          dockerfile: Dockerfile
+          # Keep it beginner friendly: only fail on real errors
+          # (warnings and style hints are shown but don't stop the pipeline)
+          failure-threshold: error
+
+  # Job 2: compile the C file and run its unit tests directly on the VM
+  # before Docker is started. If the C code is wrong we find out here first.
+  c-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compile the C file
+        # -Wall and -Wextra show warnings. -Werror turns every warning into an error
+        run: gcc -Wall -Wextra -Werror -o animal_year animal_year.c
+
+      - name: Run the C unit tests
+        # --test runs the assert() tests inside animal_year.c
+        run: ./animal_year --test
+
+  # Job 3: build the image and run all tests
+  build-and-test:
+    # Waits for lint AND c-test. If either fails, this job is skipped
+    needs: [lint, c-test]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Sets up Docker Buildx, the modern Docker build engine
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build image
+        # Builds the image from your Dockerfile
+        uses: docker/build-push-action@v6
+        with:
+          # Build from the repository root (where the Dockerfile is)
+          context: .
+          # Keep the image on this VM so the next step can run it
+          # (without this, Buildx would build it and then discard it)
+          load: true
+          # Name and tag the image, same as: docker build -t animal_year:1.0 .
+          tags: animal_year:1.0
+
+      - name: Run test script
+        # The | lets you write several commands on separate lines
+        run: |
+          # Without this, "|" hides the exit code of test.sh and a failing
+          # test would still show a green tick. pipefail keeps the failure.
+          set -o pipefail
+          # Make sure test.sh is allowed to run
+          chmod +x test.sh
+          # Run the tests, show output on screen AND save it to a file
+          # (tee does both). Note: the pipeline fails if test.sh exits with an error
+          ./test.sh animal_year:1.0 | tee test-results.txt
+
+      - name: Save image for the next job
+        # Export the image to a .tar file. Jobs run on separate VMs,
+        # so the next job can't see this image unless we pass it as a file
+        run: docker save animal_year:1.0 -o animal-year-image.tar
+
+      - name: Upload test results and image
+        # Stores files on GitHub so you can download them or reuse them
+        uses: actions/upload-artifact@v4
+        with:
+          # The artifact name you see in the Actions tab
+          name: build-output
+          # Files to include in the artifact
+          path: |
+            test-results.txt
+            animal-year-image.tar
+
+  # Job 4: test Kubernetes (good Job, multi-pod Job, failing Job, CronJob)
+  kubernetes-test:
+    # Needs the image file made by the previous job
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Download the artifact uploaded in Job 2 (test-results.txt and animal-year-image.tar)
+      - uses: actions/download-artifact@v4
+        with:
+          name: build-output
+
+      - name: Start minikube
+        # Installs and starts a Minikube cluster on the VM
+        uses: medyagh/setup-minikube@latest
+
+      - name: Load image into minikube
+        run: |
+          # Put the image back into this VM's Docker from the .tar file
+          docker load -i animal-year-image.tar
+          # Copy it into Minikube so Kubernetes can use it
+          minikube image load animal_year:1.0
+
+      - name: Run the Job (one pod, must succeed)
+        run: |
+          # Create both Jobs from Job.yaml (the single-pod one and the three-pod one)
+          kubectl apply -f Job.yaml
+          # Wait up to 60 seconds for it to finish successfully.
+          # If it doesn't, this step fails and so does the pipeline
+          kubectl wait --for=condition=complete job/animal-job --timeout=60s
+          # Print the program's output into the pipeline log
+          kubectl logs job/animal-job
+          # Also check the answer. If "grep -x" matches the whole line it passes, and
+          # the step fails if the line is not found
+          kubectl logs job/animal-job | grep -x "Fire Male Horse Year"
+
+      - name: Run the multi-pod Job (three pods must succeed)
+        run: |
+          # The second Job in Job.yaml starts three pods at once
+          kubectl wait --for=condition=complete job/animal-job-multi --timeout=60s
+          # Every pod created by this Job has the label job-name=animal-job-multi
+          kubectl get pods -l job-name=animal-job-multi
+          # Count the pods: there must be exactly 3
+          test "$(kubectl get pods -l job-name=animal-job-multi --no-headers | wc -l)" -eq 3
+          # Checking that each of the 3 pods printed the right answer
+          for pod in $(kubectl get pods -l job-name=animal-job-multi -o name); do
+            kubectl logs "$pod" | grep -x "Wood Female Snake Year"
+          done
+
+      - name: Check the CronJob is created and works
+        run: |
+          kubectl apply -f CronJob.yaml
+          # Confirms the CronJob exists. It doesn't wait for it to fire
+          kubectl get cronjob animal-cron
+          # Waiting up to 5 minutes for the schedule is too long so we start
+          # one run by hand from the CronJob's blueprint and check its output
+          kubectl create job animal-cron-manual --from=cronjob/animal-cron
+          kubectl wait --for=condition=complete job/animal-cron-manual --timeout=60s
+          kubectl logs job/animal-cron-manual | grep -x "Wood Male Dragon Year"
+
+      - name: Show what happened if something failed
+        # Runs only when an earlier step failed to make debugging easier
+        if: failure()
+        run: |
+          kubectl get jobs,pods
+          kubectl describe pods
+
+  # Job 5: publish only from main
+  publish:
+    # Only runs if both earlier jobs passed
+    needs: [build-and-test, kubernetes-test]
+    # Only run on the main branch. The broken branch never publishes
+    # (and a failed publish can't happen on pull requests either)
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # Permissions given to the automatic token, kept to the minimum needed
+    permissions:
+      # Read your repository code
+      contents: read
+      # Upload packages to GitHub Packages
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      # Log in to GitHub's container registry (ghcr.io)
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          # The GitHub user who triggered the run
+          username: ${{ github.actor }}
+          # A temporary token GitHub creates for every run (you don't create it)
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # Build the image again and push it to the registry
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          # Upload the image instead of keeping it on the VM
+          push: true
+          # Three tags for the same image:
+          #   :1.0       the fixed version
+          #   :latest    always points to the newest build
+          #   :<sha>     the exact commit, so you can trace any image back to its code
+          tags: |
+            ghcr.io/ngawang-pemo/animal_year:1.0
+            ghcr.io/ngawang-pemo/animal_year:latest
+            ghcr.io/ngawang-pemo/animal_year:${{ github.sha }}
