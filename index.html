@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Bhutanese Year Calculator</title>
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #fdf6e3;
+      max-width: 400px;
+      margin: 60px auto;
+      padding: 0 20px;
+      color: #222;
+    }
+    /* white card around the calculator */
+    .card {
+      background: white;
+      border: 1px solid #e5d8c0;
+      border-radius: 12px;
+      padding: 25px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+    }
+    h1 {
+      font-size: 24px;
+      /* added red color to header */
+      color: #84241f;
+    }
+    label {
+      display: block;
+      margin-top: 15px;
+    }
+    input {
+      width: 100%;
+      padding: 8px;
+      margin-top: 5px;
+      font-size: 16px;
+      box-sizing: border-box;
+    }
+    /* putting the month and day boxes next to each other */
+    .row {
+      display: flex;
+      gap: 12px; /* gap between the two boxes */
+    }
+    .row label {
+      flex: 1;
+    }
+    /* small grey text in the date boxes to show input example */
+    .hint {
+      font-size: 13px;
+      color: #777;
+      margin: 6px 0 0;
+    }
+    /* button to press and give the output */
+    button {
+      margin-top: 20px;
+      padding: 10px 20px;
+      font-size: 16px;
+      cursor: pointer;
+      width: 100%;
+      color: white;
+      background: #b3261e;
+      border: none;
+      border-radius: 6px;
+    }
+    /* put the result in the center */
+    #result {
+      margin-top: 25px;
+      font-size: 20px;
+      text-align: center;
+    }
+    /* add big animal emoji above the answer */
+    .emoji {
+      font-size: 60px;
+    }
+    .error {
+      color: red;
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- everything is wrapped in the card -->
+  <div class="card">
+
+    <h1>Bhutanese Year Calculator</h1>
+    <p>Finds the Element-Gender-Animal year using the C program in the Docker image.</p>
+
+    <!-- one input for the year -->
+    <label>Year
+      <input type="text" id="year" value="2026">
+    </label>
+
+    <!-- the month and day are optional. If they are left empty, only the year is used -->
+    <div class="row">
+      <label>Month (optional)
+        <input type="text" id="month" placeholder="e.g. 2">
+      </label>
+      <label>Day (optional)
+        <input type="text" id="day" placeholder="e.g. 18">
+      </label>
+    </div>
+    <p class="hint">Losar (Bhutanese new year) is in February or March, so the date can change the answer.</p>
+
+    <button onclick="calculate()">Find my year</button>
+
+    <!-- The answer will be written here -->
+    <p id="result"></p>
+
+  </div>
+
+  <script>
+    // one emoji for each of the 12 animals
+    var EMOJI = {
+      Mouse: "🐭", Ox: "🐂", Tiger: "🐅", Hare: "🐇", Dragon: "🐉", Snake: "🐍",
+      Horse: "🐎", Sheep: "🐑", Monkey: "🐒", Bird: "🐦", Dog: "🐕", Pig: "🐖"
+    };
+
+    // Runs when the button is clicked
+    function calculate() {
+      // 1. Read what the user typed
+      var year = document.getElementById("year").value;
+      var month = document.getElementById("month").value;
+      var day = document.getElementById("day").value;
+
+      // 2. Ask our server to run the C program
+      var url = "/calculate?year=" + encodeURIComponent(year);
+      // month and day are added only if they are filled in
+      if (month !== "" || day !== "") {
+        url += "&month=" + encodeURIComponent(month) +
+               "&day=" + encodeURIComponent(day);
+      }
+
+      fetch(url)
+        .then(function (response) { return response.json(); })
+        // {"ok": true, "output": "Fire Male Horse Year"}
+        .then(function (data) {
+          // data.ok gives true
+          // data.output gives "Fire Male Horse Year"
+
+          // connect to where we want to update the result
+          var result = document.getElementById("result");
+          result.className = data.ok ? "" : "error";
+
+          // If the C program reported an error, just show its message
+          if (!data.ok) {
+            result.textContent = data.output;
+            return;
+          }
+
+          // The C output looks like "Fire Male Horse Year".
+          // Split the output at every space to get the parts.
+          var parts = data.output.split(" ");
+          var animal = parts[2];      // Horse
+
+          // 3. Build:  emoji, then the full name
+          result.textContent = "";                       // clear the old result
+
+          // put the animal emoji on its own line
+          var emoji = document.createElement("div");
+          emoji.className = "emoji";
+          emoji.textContent = EMOJI[animal];
+          result.append(emoji);
+
+          // The full answer, e.g. Fire Male Horse Year
+          var name = document.createElement("div");
+          name.textContent = data.output;
+          result.append(name);
+        })
+        // show a message if the server cannot be reached
+        .catch(function () {
+          var result = document.getElementById("result");
+          result.className = "error";
+          result.textContent = "Could not reach the server. Is server.py running?";
+        });
+    }
+  </script>
+</body>
+</html>
