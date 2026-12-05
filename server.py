@@ -10,7 +10,7 @@ import subprocess
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import urlparse, parse_qs
 
-IMAGE = "animal_year:1.0"   # the image built from the Dockerfile
+IMAGE = "animal_year:1.0"   # the image built from our Dockerfile
 PORT = 8000
 
 
@@ -46,6 +46,17 @@ class Handler(BaseHTTPRequestHandler):
         args = [year]
         if month != "" or day != "":
             args += [month, day]
+
+        # Only whole numbers are allowed. This also stops someone from
+        # sending an option like "--test" to the C program.
+        # isdigit() is False for "", letters and minus signs
+        if not all(value.isdigit() for value in args):
+            answer = {"ok": False, "output": "Error: Year, month and day must be whole numbers."}
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(json.dumps(answer).encode())
+            return
 
         # The inputs go in as separate arguments (not as a shell command),
         # so the user cannot sneak extra commands in.
