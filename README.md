@@ -4,13 +4,15 @@ The Bhutanese calendar is different from the usual Gregorian calendar. In Bhutan
 
 New Year in Bhutan (Losar) does not have a set Gregorian date. Due to the lunisolar system, some lunar dates are repeated (*lhag*) and some are skipped (*chad*).
 
-The basic foundations of the Bhutanese calendar that I am using for this project are:
+This project allow users to enter a Gregorian date and then calculates the name of the Bhutanese year that the Gregorian date falls in.
+
+The basic foundations that I am using create this project are:
 
 - **A 60-year-cycle naming system (`Element-Gender-Animal`)**
   - For example: 2026 (after Losar) is named Fire-Male-Horse year.
-- **A lunisolar moon-phase system** to understand how new year works.
+- **A look-up table** to keep track of the Losar (new year) dates.
 
-**Fun fact** - The animal also represents Bhutanese zodiac. I was born in 2008 so my 
+**Fun fact** - The animal in the year-name also represents Bhutanese zodiac. I was born in 2008 so my 
 zodiac sign is rat. (2008 - Earth Male Mouse Year)
 
 ![my_zodiac](my_zodiac.png)
@@ -83,17 +85,81 @@ The dockerfile uses a multi-stage build:
 
 3. `USER 65534:65534` runs the program as the unprivileged user "nobody" instead of root (least privilege).
 
-4. `ENTRYPOINT ["/animal_year"]`  - 
+4. `ENTRYPOINT ["/animal_year"]` - makes the container behave the program itself so any argument we enter after the image name are passed straight to it.
+
+#### Docker commands to build and run the image
+1. `docker build -t animal-year:1.0 .`
+2. `docker run --rm animal-year:1.0 2026`
+
+![docker](docker.png)
+
 ---
 
 ## Part D : Kubernetes
 
 Kubernetes is a container orchestration tool. It can manage multiple containers.
 
-It can manage containers in three different ways: 
+My project has a Job.yaml and Cron-Job.yaml. 
+- **Job** runs pods until they finish successfully.
 
-Jobs - runs once and finishes
+   ![alt text](job.png)
 
-CronJobs - runs in a scheduled manner
+- And **Cron-Job** runs pods at certain intervals of time.
+   - My CronJob runs every 5 minutes (`*/5 * * * *`) with `2024 2 29`
 
-Deployment - runs forever
+   ![alt text](cronjob.png)
+---
+
+## Part E : Testing
+
+I test the project on three levels. 
+
+| Level | File | What it tests? |
+|---|---|---|
+| Unit tests | `animal_year.c` (`--test`) | Individual functions with `assert` |
+| Container tests | `test.sh` | The Docker image from outside: output and exit codes |
+| System tests | `test-web.sh` | Browser to server to Docker to C program through HTTP |
+
+**C unit tests** cover :
+   - the reference year 1984 is valid
+   - the 60-year cycle (2044 equals 1984) is calculated correctly
+   - the day before and the day of Losar
+   - years before 1984 are made to its corresponding positive index
+   - years outside the lookup table are given an approximation
+   - leap years 
+   - impossible dates such as 30 February and 31 April are rejected
+   - non numeric texts are rejected.
+
+**`test.sh`** checks valid inputs and ensures that invalid ones make the container exit with an error.
+
+**`test-web.sh`** needs the server running and checks the page loads. It checks for valid calculations, and invalid requests, including an attempt to enter the option `--test` into the program.
+
+---
+## Part F : Github Actions (CI)
+
+*Continuous Integration* automatically builds and tests the code on every push, so mistakes are found immediately and not at the last minute. A workflow is a YAML file in `.github/workflows/` made of *jobs*, which are made of *steps*.
+
+### `ci.yml`: three jobs, run in order
+
+1. **`c-unit-tests`**: compiles with `-Wall -Wextra -Werror` (any warning fails the build) and runs `--test`.
+
+2. **`docker-tests`** (`needs: c-unit-tests`): builds the image, checks it runs as user `65534:65534`, then runs `test.sh`.
+
+3. **`kubernetes-tests`** (`needs: docker-tests`): starts minikube, builds the image inside it, validates the YAML, runs both Jobs, checks that the logs contain the right answers (and that exactly 3 pods ran), then triggers the CronJob once by hand. If anything fails, it prints `kubectl describe` for debugging.
+
+### `ci-website.yml`
+
+The ci-website.yml does the following
+1. builds the image
+2. starts `server.py` in the background, waits until it answers
+3. then runs `test-web.sh`. 
+
+- The server log is printed if a step fails.
+
+Both ci.yml and ci-website.yml run on `push`, `pull_request` and `workflow_dispatch` (which is manual start from the Actions tab). 
+
+## Limitations and ideas
+
+- In the project, I compute the Losar dates via a lookup table for 2020-2030 and a fixed 15 February approximation for years outside this range. 
+
+- I look forward to adding a full implementation that could calculate the lunisolar calendar, including the repeated (*lhag*) and skipped (*chad*) days mentioned above.
