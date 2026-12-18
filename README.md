@@ -103,6 +103,15 @@ For years before 1984 the difference is negative thus the code shifts it into th
 
 **Note** : A date before Losar still belongs to the previous Bhutanese year.
 
+#### Running the C file directly
+ 
+```bash
+gcc -Wall -Wextra -o animal_year animal_year.c
+./animal_year 2026           # Fire Male Horse Year
+./animal_year 2026 2 17      # Wood Female Snake Year (one day before Losar)
+./animal_year 2026 2 18      # Fire Male Horse Year (the day of Losar)
+./animal_year --test         # runs the built-in unit tests
+```
 ---
 
 ## Part C : Docker
@@ -110,22 +119,24 @@ For years before 1984 the difference is negative thus the code shifts it into th
 A container packs an application with everything that it needs to run so that it works the same on every machine. 
 
 1. We need dockerfile to write instructions that tell docker how to build the image.
-2. We need docker image to capture everything that the container needs to run. 
+2. We need docker image to capture everything (libraries, dependencies, etc...) that the container needs to run. 
 3. The container is the running instance of that image. 
 
-The dockerfile uses a multi-stage build:
+The dockerfile here uses a multi-stage build:
 
-1. Build stage (`FROM gcc:14.2`) : copies `animal_year.c` and compiles it meaning the binary includes all libraries that the container needs to run.
+1. Build stage (`FROM gcc:14.2`) : copies `animal_year.c` and compiles it statically meaning the binary includes all libraries that the container needs to run.
 
 2. Final stage (`FROM scratch`): `scratch` is an empty image. Only the compiled binary is copied in, so the final image is tiny and has no shell or tools an attacker could use.
 
-3. `USER 65534:65534` runs the program as the unprivileged user "nobody" instead of root (least privilege).
+3. `USER 65534:65534` runs the program as the unprivileged user instead of root.
 
-4. `ENTRYPOINT ["/animal_year"]` - makes the container behave the program itself so any argument we enter after the image name are passed straight to it.
+4. `ENTRYPOINT ["/animal_year"]` - makes the container behave like the program itself so any argument we enter after the image name are passed straight to it.
 
 #### Docker commands to build and run the image
-1. `docker build -t animal-year:1.0 .`
-2. `docker run --rm animal-year:1.0 2026`
+1. `docker build -t animal_year:1.0 .`
+2. `docker run --rm animal_year:1.0 2026`
+
+--rm deletes the container after it finishes so that old containers do not pile up.
 
 ![docker](docker.png)
 
@@ -135,15 +146,34 @@ The dockerfile uses a multi-stage build:
 
 Kubernetes is a container orchestration tool. It can manage multiple containers.
 
-My project has a Job.yaml and Cron-Job.yaml. 
-- **Job** runs pods until they finish successfully.
+- A **pod** is the smallest unit in Kubernetes. It runs one or more containers.
 
-   ![alt text](job.png)
+- A **Job** runs one or more pods until they finish a task. It is for tasks that should complete and stop.
 
-- And **Cron-Job** runs pods at certain intervals of time.
-   - My CronJob runs every 5 minutes (`*/5 * * * *`) with `2024 2 29`
+- A **CronJob** creates and runs a Job on a recurring schedule.
 
-   ![alt text](cronjob.png)
+- A **Deployment** is for long running applications (like a webserver). It always keeps a certain number of pods running.
+
+The YAML files are declarative, meaning we can describe what we want and Kubernetes can make it happen. 
+
+Here I use minikube to start a small Kubernetes cluster on my computer.
+
+```bash
+minikube start
+minikube image load animal_year:1.0     # copies my local image into the cluster
+```
+
+### `Job.yaml`: one pod and multiple pods
+ 
+My `Job.yaml` has two Jobs (separated by `---`):
+- `animal-job` creates **one pod** that runs `2026 2 18` and prints `Fire Male Horse Year`.
+- `animal-job-multi` creates **three pods** that run at the same time with `2026 2 17` and each prints `Wood Female Snake Year`. `completions: 3` means that 3 pods must finish successfully, and `parallelism: 3` means that up to 3 may run at the same time.
+ 
+### `CronJob.yaml`: scheduled run
+ 
+My CronJob runs every 5 minutes (`*/5 * * * *`) with `2024 2 29` and prints `Wood Male Dragon Year`. It keeps the last 3 successful Jobs so that I can still read their logs.
+
+After the Jobs finish, we should clean with `kubectl delete -f Job.yaml -f CronJob.yaml` so that finished pods don't clutter the cluster.
 ---
 
 ## Part E : Testing
@@ -162,13 +192,13 @@ I test the project on three levels.
    - the day before and the day of Losar
    - years before 1984 are made to its corresponding positive index
    - years outside the lookup table are given an approximation
-   - leap years 
+   - leap years are handled correctly
    - impossible dates such as 30 February and 31 April are rejected
    - non numeric texts are rejected.
 
-**`test.sh`** checks valid inputs and ensures that invalid ones make the container exit with an error.
+**`test.sh`** checks valid inputs and ensures that invalid ones make the container exit with an error. Its first check runs --test inside the container, so the C unit tests also run inside Docker.
 
-**`test-web.sh`** needs the server running and checks the page loads. It checks for valid calculations, and invalid requests, including an attempt to enter the option `--test` into the program.
+**`test-web.sh`** needs the server running and checks if the page loads. It checks for valid calculations and invalid requests.
 
 ---
 ## Part F : Github Actions (CI)
