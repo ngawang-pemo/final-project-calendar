@@ -4,9 +4,11 @@ The Bhutanese calendar is different from the usual Gregorian calendar. In Bhutan
 
 New Year in Bhutan (Losar) does not have a set Gregorian date. Due to the lunisolar system, some lunar dates are repeated (*lhag*) and some are skipped (*chad*).
 
+At the start of each Losar, a new name is given to the year.
+
 This project allow users to enter a Gregorian date and then calculates the name of the Bhutanese year that the Gregorian date falls in.
 
-The basic foundations that I am using create this project are:
+The basic foundations that I am using to create this project are:
 
 - **A 60-year-cycle naming system (`Element-Gender-Animal`)**
   - For example: 2026 (after Losar) is named Fire-Male-Horse year.
@@ -19,6 +21,25 @@ zodiac sign is rat. (2008 - Earth Male Mouse Year)
 
 ---
 
+## Project files
+ 
+| File | Role |
+|---|---|
+| `animal_year.c` | The program: checks the input and calculates the year name |
+| `Dockerfile` | Instructions that compile the C file and package it into a small image |
+| `Job.yaml` | Kubernetes: one Job with 1 pod and one Job with 3 pods |
+| `CronJob.yaml` | Kubernetes: runs the program on a schedule |
+| `test.sh` | Bash tests that run the Docker image and check outputs and exit codes |
+| `test-web.sh` | Bash tests that talk to the running web server with `curl` |
+| `index.html` | The web page (front end) |
+| `server.py` | Small Python web server (back end) that runs the Docker image |
+| `.github/workflows/ci.yml` | Automation: lint, C tests, Docker tests, Kubernetes tests, publish |
+| `.github/workflows/ci-website.yml` | Automation: starts the server and tests the website |
+| `.gitignore` | Files that Git should not track (for example the compiled program) |
+| `README.md` | This file |
+ 
+---
+
 ## Part A: GitHub
 
 1. Create a local directory on my computer.
@@ -29,6 +50,8 @@ zodiac sign is rat. (2008 - Earth Male Mouse Year)
 6. Stage my `README.md` file using `git add README.md`.
 7. Commit my staged file using `git commit -m "first commit"`.
 8. Push commits to my main branch using `git push -u origin main`.
+
+Git is a version control system that saves every commit as a snapshot and allow users to go back if something breaks.
 ---
 
 ## Part B: Building the C File
@@ -49,24 +72,37 @@ Our naming system includes 12 animals, 5 elements, and 2 genders:
 The naming system repeats every 60 years because:
 
 1. Combining **5 elements × 2 genders** creates a **10-year sub-cycle** (e.g., Wood-Male, Wood-Female, Fire-Male, Fire-Female...).
-2. Meanwhile, the **12 animals** repeat every 12 years.
+2. The **12 animals** repeat every 12 years.
 3. For the exact same **Element-Gender pair** (10-year pattern) and **Animal** (12-year pattern) to match again, **60 years** must pass (which is the smallest number divisible by both 10 and 12).
 
 In the code, I use 1984 (Wood Male Mouse Year) as reference.
 
 Let's see how this code works for 2026:
 1. Calculate the difference : `2026 - 1984 = 42`
-2. Determine the element : `(42 / 2)/5 = 1` = Fire
+2. Determine the element : `(42 / 2) % 5 = 21 % 5 = 1` = Fire
 3. Determine the gender : `42 % 2 = 0` = Male
 4. Determine the animal : `42 % 12 = 6` = Horse
 
 2026 is Fire Male Horse Year.
 
+For years before 1984 the difference is negative thus the code shifts it into the range 0 - 59 with `((diff % 60) + 60) % 60.`
+
 ### Step 3: Overview of the C Code
 
 1. The `animal_year.c` program takes in a `year`, `month`, and `day` as command-line arguments (or just `year`).
    - I have included a lookup table with the New Year dates (Losar dates) for years ranging from `2020` to `2030` (with a February 15 approximation for years outside that range).
+
 2. Then it determines which Bhutanese year the Gregorian date falls into and outputs the name of the year (`Element-Gender-Animal`).
+
+3. The input is checked first:
+   - `is_number` makes sure that the year, month and day contain only digits, so `abc`, `20x6` and `-5` are rejected.
+
+   - `is_valid_date` makes sure that the date exists, including leap years (29 February exists in 2024 but not in 2026).
+
+   - If something is wrong,the program exits with code `1`. If everything is fine, it exits with `0`. Docker, Kubernetes and the tests use these exit codes to decide if a run passed or failed.
+
+**Note** : A date before Losar still belongs to the previous Bhutanese year.
+
 ---
 
 ## Part C : Docker
