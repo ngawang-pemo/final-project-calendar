@@ -184,7 +184,7 @@ I test the project on three levels.
 |---|---|---|
 | Unit tests | `animal_year.c` (`--test`) | Individual functions with `assert` |
 | Container tests | `test.sh` | The Docker image from outside: output and exit codes |
-| System tests | `test-web.sh` | Browser to server to Docker to C program through HTTP |
+| System tests | `test-web.sh` | HTTP client (curl) to server to Docker to C program |
 
 **C unit tests** cover :
    - the reference year 1984 is valid
@@ -220,27 +220,65 @@ python3 server.py
 
 *Continuous Integration* automatically builds and tests the code on every push, so mistakes are found immediately and not at the last minute. A workflow is a YAML file in `.github/workflows/` made of *jobs*, which are made of *steps*.
 
-### `ci.yml`: three jobs, run in order
-
-1. **`c-unit-tests`**: compiles with `-Wall -Wextra -Werror` (any warning fails the build) and runs `--test`.
-
-2. **`docker-tests`** (`needs: c-unit-tests`): builds the image, checks it runs as user `65534:65534`, then runs `test.sh`.
-
-3. **`kubernetes-tests`** (`needs: docker-tests`): starts minikube, builds the image inside it, validates the YAML, runs both Jobs, checks that the logs contain the right answers (and that exactly 3 pods ran), then triggers the CronJob once by hand. If anything fails, it prints `kubectl describe` for debugging.
+### `ci.yml`: five jobs
+ 
+1. **`lint`**: Hadolint reads the Dockerfile and points out bad practices without running anything.
+ 
+2. **`c-test`**: compiles the C file and runs `./animal_year --test`.
+ 
+3. **`build-and-test`** (needs `lint` and `c-test`): builds the Docker image and runs `test.sh`.
+ 
+4. **`kubernetes-test`** (needs `build-and-test`): downloads the image, starts minikube and loads the image. It runs the one-pod Job and checks the answer, then runs the three-pod Job and checks that exactly 3 pods ran and printed the right answer. Finally it creates the CronJob and starts one run by hand (so the pipeline does not wait 5 minutes). If a step fails, the state of the cluster is printed for debugging.
+ 
+5. **`publish`**: only runs on `main` and only if the earlier jobs passed. It logs in to GitHub's container registry and uploads the image.
+ 
+`ci.yml` runs on every push to `main` and on pull requests. It can also be started by hand from the Actions tab (`workflow_dispatch`).
 
 ### `ci-website.yml`
 
 The ci-website.yml does the following
 1. builds the image
 2. starts `server.py` in the background, waits until it answers
-3. then runs `test-web.sh`. 
+3. then runs `test-web.sh`
+4. uploads the test results as an artifact
 
-- The server log is printed if a step fails.
+It runs on every push to  `main` and on pull requests.
 
-Both ci.yml and ci-website.yml run on `push`, `pull_request` and `workflow_dispatch` (which is manual start from the Actions tab). 
+If a job fails, the jobs after it are skipped so that nothing broken gets published.
+
+---
+
+## Running everything (summary)!!
+ 
+```bash
+# 1. C directly
+gcc -Wall -Wextra -o animal_year animal_year.c && ./animal_year --test && ./animal_year 2026 2 18
+ 
+# 2. Docker
+docker build -t animal_year:1.0 .
+docker run --rm animal_year:1.0 2026 2 18
+sh test.sh
+ 
+# 3. Kubernetes
+minikube start
+minikube image load animal_year:1.0
+kubectl apply -f Job.yaml -f CronJob.yaml
+kubectl logs job/animal-job
+ 
+# 4. Website
+python3 server.py            # open http://localhost:8000, run in a second terminal: sh test-web.sh
+```
 
 ## Limitations and ideas
 
 - In the project, I compute the Losar dates via a lookup table for 2020-2030 and a fixed 15 February approximation for years outside this range. 
 
 - I look forward to adding a full implementation that could calculate the lunisolar calendar, including the repeated (*lhag*) and skipped (*chad*) days mentioned above.
+
+## References:
+
+1. I used Professor Dr. Macedo's [exponential calculator](https://github.com/HABITS-Lab-MMacedo/HarderExponentialCalculation_DockerKubernetesGitActionsJenkins) project as a template.
+
+2. I referenced [W3 School's](https://www.w3schools.com/html/) html tutorial to modify my `index.html` file.
+
+3. I used Gemini to help me understand the syntax of YAML files.
