@@ -201,7 +201,22 @@ I test the project on three levels.
 **`test-web.sh`** needs the server running and checks if the page loads. It checks for valid calculations and invalid requests.
 
 ---
-## Part F : Github Actions (CI)
+
+## Part F : The web interface
+ 
+This uses the **client-server** architecture: the browser is the client and `server.py` is the server.
+
+- `index.html` (frontend) provides inputs for year, month, and day. When submitted, it send the values to server.py and displays the returned year name.
+
+- `server.py` (backend) serves the index.html and answers `/calculate` requests by running the Docker image and returning the result.
+
+```bash
+docker build -t animal_year:1.0 .
+python3 server.py
+# open http://localhost:8000
+```
+
+## Part G : Github Actions (CI)
 
 *Continuous Integration* automatically builds and tests the code on every push, so mistakes are found immediately and not at the last minute. A workflow is a YAML file in `.github/workflows/` made of *jobs*, which are made of *steps*.
 
