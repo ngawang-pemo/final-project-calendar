@@ -175,6 +175,7 @@ My `Job.yaml` has two Jobs (separated by `---`):
 My CronJob runs every 5 minutes (`*/5 * * * *`) with `2024 2 29` and prints `Wood Male Dragon Year`. It keeps the last 3 successful Jobs so that I can still read their logs.
 
 After the Jobs finish, we should clean with `kubectl delete -f Job.yaml -f CronJob.yaml` so that finished pods don't clutter the cluster.
+
 ---
 
 ## Part E : Testing
