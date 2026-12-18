@@ -52,6 +52,7 @@ zodiac sign is rat. (2008 - Earth Male Mouse Year)
 8. Push commits to my main branch using `git push -u origin main`.
 
 Git is a version control system that saves every commit as a snapshot and allow users to go back if something breaks.
+
 ---
 
 ## Part B: Building the C File
