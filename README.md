@@ -191,7 +191,8 @@ I test the project on three levels.
 **C unit tests** cover :
    - the reference year 1984 is valid
    - the 60-year cycle (2044 equals 1984) is calculated correctly
-   - the day before and the day of Losar
+   - the day before Losar gives the old name
+   - the day of Losar gives the new name
    - years before 1984 are made to its corresponding positive index
    - years outside the lookup table are given an approximation
    - leap years are handled correctly
@@ -273,9 +274,9 @@ python3 server.py            # open http://localhost:8000, run in a second termi
 
 ## Limitations and ideas
 
-- In the project, I compute the Losar dates via a lookup table for 2020-2030 and a fixed 15 February approximation for years outside this range. 
+- In the project, I compute the Losar dates via a lookup table for 2020-2030 and use a fixed 15 February approximation for years outside this range. 
 
-- I look forward to adding a full implementation that could calculate the lunisolar calendar, including the repeated (*lhag*) and skipped (*chad*) days mentioned above.
+- I look forward to adding a full implementation that could convert a Gregorian date to a Bhutanese date. This would require me to find an algorithm to calculate the repeated (*lhag*) and skipped (*chad*) days mentioned above so that the date shown is accurate.
 
 ## References:
 
